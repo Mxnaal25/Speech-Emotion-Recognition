@@ -1,0 +1,12 @@
+﻿__pycache__/
+*.pyc
+venv/
+env/
+.vscode/
+.idea/
+TESS Toronto emotional speech set data/
+MLEND/
+*.log
+.DS_Store
+Thumbs.db
+*.h5

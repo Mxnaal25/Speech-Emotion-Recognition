@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"name": "SER_DD",
+			"path": "."
+		},
+		{
+			"name": "TESS Toronto emotional speech set data",
+			"path": "../SER_new/dataset/TESS Toronto emotional speech set data"
+		}
+	],
+	"settings": {}
+}

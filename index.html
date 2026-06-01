@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Emotion Recognition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #071828;
+            --surface: #0a2236;
+            --surface2: #0d2d45;
+            --border: rgba(107,198,230,0.12);
+            --accent: #38bdf8;
+            --accent2: #0d9488;
+            --text: #e0f2fe;
+            --muted: #7bafc8;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse 80% 50% at 10% 0%, rgba(13,148,136,0.12) 0%, transparent 55%),
+                        radial-gradient(ellipse 60% 50% at 90% 100%, rgba(56,189,248,0.1) 0%, transparent 55%),
+                        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(7,24,40,0) 0%, transparent 100%);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .app { position: relative; z-index: 1; max-width: 1300px; margin: 0 auto; padding: 24px 20px; }
+
+        /* TOPBAR */
+        .topbar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 28px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            margin-bottom: 24px;
+        }
+        .logo {
+            font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1em;
+            letter-spacing: 0.04em;
+            background: linear-gradient(90deg, #38bdf8 0%, #2dd4bf 50%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .logo-icon {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, #0d9488, #38bdf8);
+            border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px;
+        }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .session-time { font-family: 'Syne', sans-serif; font-size: 0.9em; color: var(--muted); }
+        .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4757; opacity: 0; transition: opacity 0.3s; }
+        .live-dot.active { opacity: 1; animation: pulse-dot 1.2s ease infinite; }
+        @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+        /* TABS */
+        .use-cases {
+            display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap;
+            padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+        }
+        .use-case-btn {
+            flex: 1; min-width: 110px; background: transparent; border: none;
+            padding: 11px 16px; border-radius: 10px; cursor: pointer;
+            font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--muted);
+            transition: all 0.25s; white-space: nowrap;
+        }
+        .use-case-btn:hover { color: var(--text); background: var(--surface2); }
+        .use-case-btn.active {
+            background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(13,148,136,0.18));
+            color: #38bdf8; border: 1px solid rgba(56,189,248,0.3);
+        }
+
+        /* BUTTONS */
+        .buttons-container { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+        .btn {
+            padding: 12px 24px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+            border: none; border-radius: 10px; cursor: pointer; transition: all 0.25s; letter-spacing: 0.02em;
+        }
+        .btn-primary { background: linear-gradient(135deg, #0d9488, #38bdf8); color: #071828; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(56,189,248,0.3); }
+        .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary:hover { border-color: rgba(255,255,255,0.15); }
+        .btn-record.recording {
+            background: linear-gradient(135deg, #ff4757, #c0392b);
+            color: #fff; animation: rec-glow 2s ease infinite;
+        }
+        @keyframes rec-glow { 0%,100%{box-shadow:0 0 0 0 rgba(255,71,87,0.4)} 50%{box-shadow:0 0 0 8px rgba(255,71,87,0)} }
+
+        /* MAIN LAYOUT */
+        .main-display { display: grid; grid-template-columns: 1fr 300px; gap: 20px; margin-bottom: 20px; }
+        @media(max-width:860px){ .main-display { grid-template-columns: 1fr; } }
+
+        /* EMOTION CARD */
+        .emotion-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 20px; padding: 36px; text-align: center;
+            transition: border-color 0.5s;
+        }
+        .emotion-label {
+            font-family: 'Syne', sans-serif; font-size: 10px; font-weight: 700;
+            letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 16px;
+        }
+        .emotion-display {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(2.5em, 5vw, 4em);
+            font-weight: 800; letter-spacing: -0.03em;
+            margin: 8px 0 16px; line-height: 1;
+            color: var(--text); transition: color 0.4s;
+        }
+        .emotion-display.pop { animation: pop 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+        @keyframes pop { 0%{transform:scale(0.85);opacity:0.5} 100%{transform:scale(1);opacity:1} }
+        .emotion-display[data-e="angry"]   { color: #f87171; }
+        .emotion-display[data-e="disgust"] { color: #a5b4fc; }
+        .emotion-display[data-e="fear"]    { color: #fb923c; }
+        .emotion-display[data-e="happy"]   { color: #2dd4bf; }
+        .emotion-display[data-e="neutral"] { color: #7bafc8; }
+        .emotion-display[data-e="pleasant_surprise"] { color: #38bdf8; }
+        .emotion-display[data-e="sad"]     { color: #93c5fd; }
+
+        .conf-bar-wrap { width:100%; height:4px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; margin:12px 0; }
+        .conf-bar { height:100%; width:0%; border-radius:4px; transition:width 0.6s ease; background:linear-gradient(90deg,#0d9488,#38bdf8); }
+        .conf-text { font-size:13px; color:var(--muted); margin-bottom:16px; }
+        .ai-msg {
+            background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+            border-radius: 12px; padding: 14px 18px; font-size: 13px; line-height: 1.6; text-align: left; min-height: 52px;
+        }
+        .countdown-txt { font-size: 11px; color: var(--muted); margin-top: 12px; }
+
+        /* SIDEBAR */
+        .stats-sidebar { display: flex; flex-direction: column; gap: 12px; }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 14px; padding: 18px;
+            transition: border-color 0.3s, transform 0.3s;
+        }
+        .stat-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.12); }
+        .stat-lbl { font-size:11px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+        .stat-val { font-family:'Syne',sans-serif; font-size:1.8em; font-weight:700; color:var(--text); line-height:1; margin-bottom:6px; }
+        .stat-bar { width:100%; height:3px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden; }
+        .sfill { height:100%; border-radius:3px; transition: width 0.6s ease; }
+        .sg  { background: linear-gradient(90deg,#0d9488,#2dd4bf); }
+        .sr  { background: linear-gradient(90deg,#0369a1,#38bdf8); }
+        .sc  { background: linear-gradient(90deg,#38bdf8,#7dd3fc); }
+        .sb  { background: linear-gradient(90deg,#0d9488,#38bdf8); }
+
+        /* WAVEFORM */
+        .waveform-container {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 16px; padding: 20px; margin-bottom: 20px;
+        }
+        .sec-lbl {
+            font-family:'Syne',sans-serif; font-size:11px; font-weight:700;
+            letter-spacing:0.12em; color:var(--muted); text-transform:uppercase; margin-bottom:14px;
+        }
+        canvas#waveform { width:100%; height:80px; background:rgba(0,0,0,0.3); border-radius:8px; display:block; }
+
+        /* TABLE */
+        .table-container { background:var(--surface); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:20px; }
+        .table-hdr { padding:18px 24px; border-bottom:1px solid var(--border); }
+        .table-scroll { max-height:300px; overflow-y:auto; }
+        .table-scroll::-webkit-scrollbar { width:4px; }
+        .table-scroll::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+        .rtbl { width:100%; border-collapse:collapse; }
+        .rtbl th {
+            padding:10px 16px; text-align:left; font-family:'Syne',sans-serif;
+            font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase;
+            color:var(--muted); background:var(--surface); position:sticky; top:0; border-bottom:1px solid var(--border);
+        }
+        .rtbl td { padding:11px 16px; font-size:13px; border-bottom:1px solid rgba(255,255,255,0.04); color:var(--text); }
+        .rtbl tr:first-child td { animation: row-in 0.4s ease; }
+        @keyframes row-in { from{background:rgba(0,229,255,0.1);opacity:0.6} to{background:transparent;opacity:1} }
+        .rtbl td:first-child { color:var(--muted); font-size:11px; }
+        .empty-row td { color:var(--muted); text-align:center; padding:30px; font-size:13px; }
+
+        /* BADGES */
+        .eb {
+            display:inline-block; padding:3px 10px; border-radius:20px;
+            font-family:'Syne',sans-serif; font-size:10px; font-weight:700;
+            letter-spacing:0.08em; text-transform:uppercase;
+        }
+        .e-angry   { background:rgba(248,113,113,0.12); color:#f87171; border:1px solid rgba(248,113,113,0.3); }
+        .e-disgust { background:rgba(165,180,252,0.12); color:#a5b4fc; border:1px solid rgba(165,180,252,0.3); }
+        .e-fear    { background:rgba(251,146,60,0.12);  color:#fb923c; border:1px solid rgba(251,146,60,0.3);  }
+        .e-happy   { background:rgba(45,212,191,0.12);  color:#2dd4bf; border:1px solid rgba(45,212,191,0.3);  }
+        .e-neutral { background:rgba(123,175,200,0.12); color:#7bafc8; border:1px solid rgba(123,175,200,0.3); }
+        .e-pleasant_surprise { background:rgba(56,189,248,0.12); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); }
+        .e-sad     { background:rgba(147,197,253,0.12); color:#93c5fd; border:1px solid rgba(147,197,253,0.3); }
+
+        /* PANELS */
+        .content-panel { display:none; }
+        .content-panel.active { display:block; }
+
+        /* LOADING */
+        .loading { display:none; align-items:center; gap:14px; padding:20px; background:var(--surface); border:1px solid var(--border); border-radius:14px; margin-bottom:20px; }
+        .loading.vis { display:flex; }
+        .spinner { width:20px; height:20px; border:2px solid rgba(255,255,255,0.1); border-top-color:#38bdf8; border-radius:50%; animation:spin 0.8s linear infinite; flex-shrink:0; }
+        @keyframes spin { to{transform:rotate(360deg)} }
+
+        /* REPORT */
+        .report { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:32px; margin-top:20px; display:none; }
+        .report h2 { font-family:'Syne',sans-serif; font-size:1.3em; font-weight:800; margin-bottom:24px; }
+        .rpt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; margin-bottom:28px; }
+        .rpt-stat { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:20px; text-align:center; }
+        .rpt-stat .rl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+        .rpt-stat .rv { font-family:'Syne',sans-serif; font-size:2em; font-weight:800; color:#38bdf8; }
+        .dist-item { margin-bottom:12px; }
+        .dist-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:13px; }
+        .dist-bw { height:4px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; }
+        .dist-bf { height:100%; background:linear-gradient(90deg,#0d9488,#38bdf8); border-radius:4px; }
+        .file-input { display:none; }
+
+        /* EMOTION TIMELINE CHART */
+        .chart-container {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 16px; padding: 20px; margin-bottom: 20px;
+        }
+        .chart-container canvas { width:100% !important; height:160px !important; }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <div class="topbar">
+        <div class="logo">
+            Speech Emotion Recognition
+        </div>
+        <div class="topbar-right">
+            <div class="live-dot" id="liveDot"></div>
+            <span class="session-time" id="timer">00:00</span>
+        </div>
+    </div>
+
+    <div class="use-cases">
+        <button class="use-case-btn active" data-case="standard">🎙️ Standard</button>
+        <button class="use-case-btn" data-case="customer">📞 Customer Service</button>
+        <button class="use-case-btn" data-case="education">📚 Education</button>
+        <button class="use-case-btn" data-case="health">🏥 Mental Health</button>
+        <button class="use-case-btn" data-case="gaming">🎮 Gaming</button>
+    </div>
+
+    <!-- STANDARD -->
+    <div id="standard" class="content-panel active">
+        <div class="buttons-container">
+            <button class="btn btn-primary btn-record" id="standardRecordBtn">🎙️ Start Recording</button>
+            <button class="btn btn-secondary" id="standardUploadBtn">📁 Upload Audio</button>
+            <button class="btn btn-secondary" id="standardEndBtn">📊 End Session</button>
+        </div>
+        <div class="main-display">
+            <div class="emotion-card" id="standardCard">
+                <div class="emotion-label">Detected Emotion</div>
+                <div class="emotion-display" id="standardEmotion">—</div>
+                <div class="conf-bar-wrap"><div class="conf-bar" id="standardConfBar"></div></div>
+                <div class="conf-text" id="standardConfidence">Confidence: — %</div>
+                <div class="ai-msg" id="standardMessage">Click <strong>Start Recording</strong> and speak — emotion detected every 3 seconds.</div>
+                <div class="countdown-txt" id="standardTimer">Waiting…</div>
+            </div>
+            <div class="stats-sidebar">
+                <div class="stat-card"><div class="stat-lbl">Total Detections</div><div class="stat-val" id="std-total">0</div></div>
+                <div class="stat-card"><div class="stat-lbl">Dominant Emotion</div><div class="stat-val" id="std-dominant" style="font-size:1em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">Avg Confidence</div><div class="stat-val" id="std-avgconf">— %</div><div class="stat-bar"><div class="sfill sc" id="std-avgconfBar" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">Trend</div><div class="stat-val" id="std-trend" style="font-size:1em">—</div></div>
+            </div>
+        </div>
+        <div class="waveform-container">
+            <div class="sec-lbl">Live Waveform</div>
+            <canvas id="waveform"></canvas>
+        </div>
+        <div class="chart-container">
+            <div class="sec-lbl">📈 Live Emotion Timeline</div>
+            <canvas id="standardChart"></canvas>
+        </div>
+        <div class="table-container">
+            <div class="table-hdr"><div class="sec-lbl" style="margin:0">Detection Timeline</div></div>
+            <div class="table-scroll">
+                <table class="rtbl">
+                    <thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Trend</th></tr></thead>
+                    <tbody id="standardTableBody"><tr class="empty-row"><td colspan="5">Recording will appear here</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOMER -->
+    <div id="customer" class="content-panel">
+        <div class="buttons-container">
+            <button class="btn btn-primary btn-record" id="customerRecordBtn">🎙️ Record Call</button>
+            <button class="btn btn-secondary" id="customerUploadBtn">📁 Upload Call</button>
+            <button class="btn btn-secondary" id="customerEndBtn">📊 End Session</button>
+        </div>
+        <div class="main-display">
+            <div class="emotion-card" id="customerCard">
+                <div class="emotion-label">Customer Emotion</div>
+                <div class="emotion-display" id="customerEmotion">—</div>
+                <div class="conf-bar-wrap"><div class="conf-bar" id="customerConfBar"></div></div>
+                <div class="conf-text" id="customerConfidence">Confidence: — %</div>
+                <div class="ai-msg" id="customerMessage">Record a call to start customer sentiment analysis.</div>
+                <div class="countdown-txt" id="customerTimer">Waiting…</div>
+            </div>
+            <div class="stats-sidebar">
+                <div class="stat-card"><div class="stat-lbl">😊 Satisfaction</div><div class="stat-val" id="satisfaction">— %</div><div class="stat-bar"><div class="sfill sg" id="satisfactionFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">⚠️ Urgency</div><div class="stat-val" id="urgency" style="font-size:1.2em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">🔄 Escalation Risk</div><div class="stat-val" id="escalationRisk">— %</div><div class="stat-bar"><div class="sfill sr" id="escalationFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">⭐ Call Quality</div><div class="stat-val" id="callQuality" style="font-size:1.2em">—</div></div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="sec-lbl">📈 Live Emotion Timeline</div>
+            <canvas id="customerChart"></canvas>
+        </div>
+        <div class="table-container">
+            <div class="table-hdr"><div class="sec-lbl" style="margin:0">Call Interaction Timeline</div></div>
+            <div class="table-scroll">
+                <table class="rtbl">
+                    <thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Action Suggestion</th></tr></thead>
+                    <tbody id="customerTableBody"><tr class="empty-row"><td colspan="5">Start recording to analyze customer calls</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDUCATION -->
+    <div id="education" class="content-panel">
+        <div class="buttons-container">
+            <button class="btn btn-primary btn-record" id="educationRecordBtn">🎙️ Record Class</button>
+            <button class="btn btn-secondary" id="educationUploadBtn">📁 Upload Lesson</button>
+            <button class="btn btn-secondary" id="educationEndBtn">📊 End Session</button>
+        </div>
+        <div class="main-display">
+            <div class="emotion-card" id="educationCard">
+                <div class="emotion-label">Student Emotion</div>
+                <div class="emotion-display" id="educationEmotion">—</div>
+                <div class="conf-bar-wrap"><div class="conf-bar" id="educationConfBar"></div></div>
+                <div class="conf-text" id="educationConfidence">Confidence: — %</div>
+                <div class="ai-msg" id="educationMessage">Track student engagement and emotional responses during lessons.</div>
+                <div class="countdown-txt" id="educationTimer">Waiting…</div>
+            </div>
+            <div class="stats-sidebar">
+                <div class="stat-card"><div class="stat-lbl">📊 Engagement</div><div class="stat-val" id="engagement">— %</div><div class="stat-bar"><div class="sfill sc" id="engagementFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">🎯 Focus</div><div class="stat-val" id="focus">— %</div><div class="stat-bar"><div class="sfill sg" id="focusFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">💬 Participation</div><div class="stat-val" id="participation">0</div></div>
+                <div class="stat-card"><div class="stat-lbl">🤔 Confusion Index</div><div class="stat-val" id="confusionIndex">— %</div><div class="stat-bar"><div class="sfill sr" id="confusionFill" style="width:0%"></div></div></div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="sec-lbl">📈 Live Emotion Timeline</div>
+            <canvas id="educationChart"></canvas>
+        </div>
+        <div class="table-container">
+            <div class="table-hdr"><div class="sec-lbl" style="margin:0">Class Engagement Timeline</div></div>
+            <div class="table-scroll">
+                <table class="rtbl">
+                    <thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Teacher Tip</th></tr></thead>
+                    <tbody id="educationTableBody"><tr class="empty-row"><td colspan="5">Start recording to analyze classroom engagement</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- HEALTH -->
+    <div id="health" class="content-panel">
+        <div class="buttons-container">
+            <button class="btn btn-primary btn-record" id="healthRecordBtn">🎙️ Daily Check-in</button>
+            <button class="btn btn-secondary" id="healthUploadBtn">📁 Upload Check-in</button>
+            <button class="btn btn-secondary" id="healthEndBtn">📊 End Session</button>
+        </div>
+        <div class="main-display">
+            <div class="emotion-card" id="healthCard">
+                <div class="emotion-label">Emotional State</div>
+                <div class="emotion-display" id="healthEmotion">—</div>
+                <div class="conf-bar-wrap"><div class="conf-bar" id="healthConfBar"></div></div>
+                <div class="conf-text" id="healthConfidence">Confidence: — %</div>
+                <div class="ai-msg" id="healthMessage">Daily emotional wellness monitoring. <em>Not a medical device.</em></div>
+                <div class="countdown-txt" id="healthTimer">Waiting…</div>
+            </div>
+            <div class="stats-sidebar">
+                <div class="stat-card"><div class="stat-lbl">💚 Wellness Score</div><div class="stat-val" id="wellness">—/100</div><div class="stat-bar"><div class="sfill sg" id="wellnessFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">😰 Stress Level</div><div class="stat-val" id="stress" style="font-size:1.2em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">📈 Mood Trend</div><div class="stat-val" id="moodTrend" style="font-size:0.9em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">🎯 Self-Care Tip</div><div class="stat-val" id="selfCareTip" style="font-size:0.8em;line-height:1.4">—</div></div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="sec-lbl">📈 Live Emotion Timeline</div>
+            <canvas id="healthChart"></canvas>
+        </div>
+        <div class="table-container">
+            <div class="table-hdr"><div class="sec-lbl" style="margin:0">Wellness Timeline</div></div>
+            <div class="table-scroll">
+                <table class="rtbl">
+                    <thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Wellness Note</th></tr></thead>
+                    <tbody id="healthTableBody"><tr class="empty-row"><td colspan="5">Start your daily wellness check-in</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAMING -->
+    <div id="gaming" class="content-panel">
+        <div class="buttons-container">
+            <button class="btn btn-primary btn-record" id="gamingRecordBtn">🎮 Voice Chat</button>
+            <button class="btn btn-secondary" id="gamingUploadBtn">📁 Upload Voice</button>
+            <button class="btn btn-secondary" id="gamingEndBtn">📊 End Session</button>
+        </div>
+        <div class="main-display">
+            <div class="emotion-card" id="gamingCard">
+                <div class="emotion-label">Player Emotion</div>
+                <div class="emotion-display" id="gamingEmotion">—</div>
+                <div class="conf-bar-wrap"><div class="conf-bar" id="gamingConfBar"></div></div>
+                <div class="conf-text" id="gamingConfidence">Confidence: — %</div>
+                <div class="ai-msg" id="gamingMessage">Real-time emotion tracking for gaming voice chat sessions.</div>
+                <div class="countdown-txt" id="gamingTimer">Waiting…</div>
+            </div>
+            <div class="stats-sidebar">
+                <div class="stat-card"><div class="stat-lbl">🎮 Player Mood</div><div class="stat-val" id="playerMood" style="font-size:1em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">🤝 Team Sync</div><div class="stat-val" id="teamSync">— %</div><div class="stat-bar"><div class="sfill sc" id="teamSyncFill" style="width:0%"></div></div></div>
+                <div class="stat-card"><div class="stat-lbl">⚡ Intensity</div><div class="stat-val" id="intensity" style="font-size:1.2em">—</div></div>
+                <div class="stat-card"><div class="stat-lbl">🎯 Win Probability</div><div class="stat-val" id="winProbability">— %</div><div class="stat-bar"><div class="sfill sg" id="winFill" style="width:0%"></div></div></div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <div class="sec-lbl">📈 Live Emotion Timeline</div>
+            <canvas id="gamingChart"></canvas>
+        </div>
+        <div class="table-container">
+            <div class="table-hdr"><div class="sec-lbl" style="margin:0">Gaming Session Timeline</div></div>
+            <div class="table-scroll">
+                <table class="rtbl">
+                    <thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Game Impact</th></tr></thead>
+                    <tbody id="gamingTableBody"><tr class="empty-row"><td colspan="5">Enable voice chat to track team emotions</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" accept=".wav,.mp3,.m4a" class="file-input">
+    <div class="loading" id="loading"><div class="spinner"></div><span style="font-size:13px;color:var(--muted)">Analyzing audio…</span></div>
+    <div class="report" id="report">
+        <h2>📋 Session Report</h2>
+        <div id="reportContent"></div>
+        <button class="btn btn-secondary" id="downloadReportBtn" style="margin-top:20px">📥 Export JSON</button>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const API_URL = 'http://localhost:5000';
+
+let currentUseCase = 'standard';
+let mediaRecorder = null;
+let isRecording = false;
+let sessionStartTime = null;
+let sessionTimer = null;
+let detectionInterval = null;
+let countdownInterval = null;
+let emotionHistory = [];
+let detectionCounter = 1;
+let waveformAnim = null;
+let audioCtx = null;
+let analyserNode = null;
+let sourceNode = null;
+let mediaStream = null;
+let isProcessing = false;
+
+const responses = {
+    standard: { angry:"High anger detected.", disgust:"Disgust noted in tone.", fear:"Anxiety detected.", happy:"Positive emotion detected!", neutral:"Neutral baseline detected.", pleasant_surprise:"Excitement detected!", sad:"Sadness detected." },
+    customer: { angry:"Customer upset — offer empathy, consider escalation.", disgust:"Dissatisfied tone — offer compensation.", fear:"Customer worried — provide reassurance.", happy:"Customer satisfied! Great job!", neutral:"Customer neutral — find delight opportunities.", pleasant_surprise:"Customer delighted! Ask for a review!", sad:"Customer disappointed — apologize and resolve." },
+    education: { angry:"Student frustrated — consider a break.", disgust:"Student disengaged — try a different approach.", fear:"Student anxious — offer encouragement.", happy:"Student engaged! Keep this momentum!", neutral:"Student attentive — ask questions.", pleasant_surprise:"Student excited — they love this!", sad:"Student feeling down — check in." },
+    health: { angry:"Take a deep breath. Want to talk?", disgust:"Something's bothering you — journaling may help.", fear:"Try the 5-4-3-2-1 grounding technique.", happy:"Great energy! Share this positivity!", neutral:"How are you really doing?", pleasant_surprise:"Embrace these good moments!", sad:"Your feelings are valid. Reach out to someone." },
+    gaming: { angry:"Tilt detected! Take a quick break.", disgust:"Frustration rising — switch strategy!", fear:"Nervous? Trust your skills!", happy:"Awesome energy — keep crushing it!", neutral:"Locked in and focused. Let's go!", pleasant_surprise:"Epic play! That was insane!", sad:"Tough loss. Shake it off and go next!" }
+};
+
+const emoColors = { angry:'#f87171', disgust:'#818cf8', fear:'#fb923c', happy:'#2dd4bf', neutral:'#7bafc8', pleasant_surprise:'#38bdf8', sad:'#60a5fa' };
+
+// ── EMOTION TIMELINE CHARTS ──────────────────────────────────
+// Map each emotion to a Y-axis number for the line chart
+const EMOTION_ORDER = ['angry','disgust','fear','sad','neutral','pleasant_surprise','happy'];
+const charts = {}; // keyed by use case
+
+function getEmotionIndex(emotion) {
+    const idx = EMOTION_ORDER.indexOf(emotion);
+    return idx === -1 ? 3 : idx; // default to middle if unknown
+}
+
+function initChart(uc) {
+    const canvasId = `${uc}Chart`;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    // Destroy existing chart if any (e.g. session restart)
+    if (charts[uc]) { charts[uc].destroy(); delete charts[uc]; }
+
+    charts[uc] = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Emotion',
+                data: [],
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56,189,248,0.08)',
+                pointBackgroundColor: [],
+                pointBorderColor: [],
+                pointRadius: 6,
+                pointHoverRadius: 8,
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            animation: { duration: 400 },
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => EMOTION_ORDER[ctx.parsed.y] || ctx.parsed.y
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: '#7bafc8', font: { size: 10 }, maxTicksLimit: 10 },
+                    grid: { color: 'rgba(56,189,248,0.06)' }
+                },
+                y: {
+                    min: -0.5,
+                    max: EMOTION_ORDER.length - 0.5,
+                    ticks: {
+                        color: '#7bafc8',
+                        font: { size: 10 },
+                        stepSize: 1,
+                        callback: val => EMOTION_ORDER[val] ? EMOTION_ORDER[val].replace('_',' ') : ''
+                    },
+                    grid: { color: 'rgba(56,189,248,0.06)' }
+                }
+            }
+        }
+    });
+}
+
+function updateChart(uc, emotion, timestamp) {
+    // Init chart if not yet created (first detection)
+    if (!charts[uc]) initChart(uc);
+    const chart = charts[uc];
+    if (!chart) return;
+
+    const color = emoColors[emotion] || '#38bdf8';
+    chart.data.labels.push(timestamp);
+    chart.data.datasets[0].data.push(getEmotionIndex(emotion));
+    chart.data.datasets[0].pointBackgroundColor.push(color);
+    chart.data.datasets[0].pointBorderColor.push(color);
+
+    // Keep last 20 points so it doesn't get too crowded
+    if (chart.data.labels.length > 20) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+        chart.data.datasets[0].pointBackgroundColor.shift();
+        chart.data.datasets[0].pointBorderColor.shift();
+    }
+    chart.update();
+}
+
+function ebClass(e) {
+    const m = {angry:'e-angry',disgust:'e-disgust',fear:'e-fear',happy:'e-happy',neutral:'e-neutral',pleasant_surprise:'e-pleasant_surprise',sad:'e-sad'};
+    return m[e] || 'e-neutral';
+}
+function trend() {
+    if (emotionHistory.length < 2) return '🔄 New';
+    const [a,b] = emotionHistory.slice(-2);
+    return a.emotion === b.emotion ? '➡️ Stable' : '📈 Changing';
+}
+
+function startTimer() {
+    sessionStartTime = Date.now();
+    sessionTimer = setInterval(() => {
+        const s = Math.floor((Date.now()-sessionStartTime)/1000);
+        document.getElementById('timer').textContent = `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+    }, 1000);
+}
+function stopTimer() { clearInterval(sessionTimer); }
+
+function startCountdown(uc) {
+    let n = 3;
+    const el = document.getElementById(`${uc}Timer`);
+    if (!el) return;
+    if (countdownInterval) clearInterval(countdownInterval);
+    el.textContent = `Next detection in ${n}s…`;
+    countdownInterval = setInterval(() => {
+        if (!isRecording) { clearInterval(countdownInterval); el.textContent = 'Paused'; return; }
+        n--; if (n <= 0) n = 3;
+        el.textContent = `Next detection in ${n}s…`;
+    }, 1000);
+}
+
+function addToTable(tbId, num, emo, conf, ts, extra) {
+    const tbody = document.getElementById(tbId);
+    if (!tbody) return;
+    const empty = tbody.querySelector('.empty-row');
+    if (empty) empty.remove();
+    const row = tbody.insertRow(0);
+    row.innerHTML = `<td>${num}</td><td>${ts}</td><td><span class="eb ${ebClass(emo)}">${emo.replace('_',' ').toUpperCase()}</span></td><td>${conf.toFixed(1)}%</td><td style="font-size:12px;color:var(--muted)">${extra||trend()}</td>`;
+    while (tbody.rows.length > 20) tbody.deleteRow(tbody.rows.length-1);
+}
+
+function updateAnalytics(uc, emo, conf) {
+    const ts = new Date().toLocaleTimeString();
+    if (uc === 'customer') {
+        let sat = 50;
+        if (['happy','pleasant_surprise'].includes(emo)) sat += conf*0.4;
+        else if (emo==='neutral') sat += conf*0.1;
+        else if (emo==='sad') sat -= conf*0.2;
+        else if (emo==='angry') sat -= conf*0.3;
+        sat = Math.min(100, Math.max(0, Math.round(sat)));
+        document.getElementById('satisfaction').textContent = sat+'%';
+        document.getElementById('satisfactionFill').style.width = sat+'%';
+        document.getElementById('urgency').textContent = ['angry','fear'].includes(emo)?'High':emo==='sad'?'Medium':'Low';
+        let esc = emo==='angry'?Math.min(100,conf):emo==='disgust'?conf*0.8:20;
+        document.getElementById('escalationRisk').textContent = Math.round(esc)+'%';
+        document.getElementById('escalationFill').style.width = esc+'%';
+        document.getElementById('callQuality').textContent = sat>70?'⭐⭐⭐':sat>40?'⭐⭐':'⭐';
+        addToTable('customerTableBody', detectionCounter, emo, conf, ts, responses.customer[emo]);
+    } else if (uc === 'education') {
+        let eng = 50;
+        if (['happy','pleasant_surprise'].includes(emo)) eng += conf*0.4;
+        else if (emo==='neutral') eng += conf*0.1;
+        else if (emo==='sad') eng -= conf*0.2;
+        eng = Math.min(100,Math.max(0,Math.round(eng)));
+        document.getElementById('engagement').textContent = eng+'%';
+        document.getElementById('engagementFill').style.width = eng+'%';
+        let foc = emo==='neutral'||emo==='happy'?Math.round(conf*0.9):Math.round(conf*0.4);
+        document.getElementById('focus').textContent = foc+'%';
+        document.getElementById('focusFill').style.width = foc+'%';
+        document.getElementById('participation').textContent = (parseInt(document.getElementById('participation').textContent)||0)+1;
+        let ci = emo==='fear'?Math.min(100,conf*0.5):emo==='neutral'?conf*0.2:20;
+        document.getElementById('confusionIndex').textContent = Math.round(ci)+'%';
+        document.getElementById('confusionFill').style.width = ci+'%';
+        addToTable('educationTableBody', detectionCounter, emo, conf, ts, responses.education[emo]);
+    } else if (uc === 'health') {
+        let w = 50;
+        if (['happy','pleasant_surprise'].includes(emo)) w += conf*0.4;
+        else if (emo==='neutral') w += conf*0.1;
+        else if (emo==='sad') w -= conf*0.3;
+        else if (emo==='fear') w -= conf*0.2;
+        else if (emo==='angry') w -= conf*0.25;
+        w = Math.min(100,Math.max(0,Math.round(w)));
+        document.getElementById('wellness').textContent = w+'/100';
+        document.getElementById('wellnessFill').style.width = w+'%';
+        document.getElementById('stress').textContent = ['angry','fear'].includes(emo)?'High':emo==='sad'?'Moderate':'Low';
+        document.getElementById('moodTrend').textContent = w>70?'📈 Improving':w>40?'➡️ Stable':'📉 Needs attention';
+        document.getElementById('selfCareTip').textContent = emo==='sad'?'Talk to someone':emo==='angry'?'Deep breathing':emo==='fear'?'Grounding exercise':'Take a moment';
+        addToTable('healthTableBody', detectionCounter, emo, conf, ts, responses.health[emo]);
+    } else if (uc === 'gaming') {
+        document.getElementById('playerMood').textContent = emo.replace('_',' ').toUpperCase();
+        let sync = 50;
+        if (['happy','pleasant_surprise'].includes(emo)) sync += conf*0.4;
+        else if (emo==='neutral') sync += conf*0.2;
+        else if (emo==='angry') sync -= conf*0.3;
+        sync = Math.min(100,Math.max(0,Math.round(sync)));
+        document.getElementById('teamSync').textContent = sync+'%';
+        document.getElementById('teamSyncFill').style.width = sync+'%';
+        document.getElementById('intensity').textContent = conf>80?'🔥 High':conf>60?'⚡ Medium':'💤 Low';
+        let win = Math.min(95,Math.max(5,Math.round(50+(sync-50)*0.5)));
+        document.getElementById('winProbability').textContent = win+'%';
+        document.getElementById('winFill').style.width = win+'%';
+        addToTable('gamingTableBody', detectionCounter, emo, conf, ts, responses.gaming[emo]);
+    }
+}
+
+function updateUI(uc, data) {
+    const emo = data.predicted_emotion;
+    const conf = data.confidence;
+    const ts = new Date().toLocaleTimeString();
+
+    const emoEl = document.getElementById(`${uc}Emotion`);
+    emoEl.textContent = emo.replace('_',' ').toUpperCase();
+    emoEl.setAttribute('data-e', emo);
+    emoEl.classList.remove('pop');
+    void emoEl.offsetWidth;
+    emoEl.classList.add('pop');
+
+    const card = document.getElementById(`${uc}Card`);
+    if (card) card.style.borderColor = (emoColors[emo]||'#fff')+'55';
+
+    const cb = document.getElementById(`${uc}ConfBar`);
+    if (cb) { cb.style.width = conf+'%'; cb.style.background = `linear-gradient(90deg,${emoColors[emo]||'#00e5ff'},${emoColors[emo]||'#7c3aed'}88)`; }
+
+    const ct = document.getElementById(`${uc}Confidence`);
+    if (ct) ct.textContent = `Confidence: ${conf.toFixed(1)}%`;
+
+    const msg = document.getElementById(`${uc}Message`);
+    if (msg && responses[uc]) msg.textContent = responses[uc][emo] || '';
+
+    emotionHistory.push({ detection: detectionCounter, time: ts, emotion: emo, confidence: conf, useCase: uc });
+
+    // Update the live chart for this use case
+    updateChart(uc, emo, ts);
+
+    if (uc === 'standard') {
+        document.getElementById('std-total').textContent = emotionHistory.length;
+        const counts = {};
+        emotionHistory.forEach(h => counts[h.emotion]=(counts[h.emotion]||0)+1);
+        const dom = Object.keys(counts).reduce((a,b) => counts[a]>counts[b]?a:b);
+        document.getElementById('std-dominant').textContent = dom.replace('_',' ').toUpperCase();
+        const avg = (emotionHistory.reduce((s,h)=>s+h.confidence,0)/emotionHistory.length).toFixed(1);
+        document.getElementById('std-avgconf').textContent = avg+'%';
+        document.getElementById('std-avgconfBar').style.width = avg+'%';
+        document.getElementById('std-trend').textContent = trend();
+        addToTable('standardTableBody', detectionCounter, emo, conf, ts, trend());
+    } else {
+        updateAnalytics(uc, emo, conf);
+    }
+    detectionCounter++;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROOT CAUSE FIX:
+// MediaRecorder produces raw WebM/OGG container chunks, NOT WAV.
+// librosa on the Flask side can't decode a mid-stream WebM chunk.
+// Solution: accumulate chunks every 3s, decode via Web Audio API,
+// then re-encode as a proper WAV file before POSTing to /predict.
+// This way Flask/librosa always gets a valid, complete WAV file.
+// ═══════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════
+// WHY ONLY 1 DETECTION:
+// WebM audio has a mandatory header in the VERY FIRST chunk from
+// MediaRecorder. Chunks 2, 3, 4... are raw data with no header.
+// decodeAudioData() throws on headerless chunks → silent failure.
+// Fix: save the first chunk (header) and prepend it to EVERY batch
+// so each 3-second blob is a self-contained, decodable WebM file.
+// ═══════════════════════════════════════════════════════════════
+
+let chunkBuffer = [];
+let headerChunk = null; // the first chunk always contains the WebM header
+
+async function processAndSend(uc) {
+    if (chunkBuffer.length === 0) return;
+    if (isProcessing) { chunkBuffer = []; return; } // drop if busy, keep accumulating fresh
+    isProcessing = true;
+
+    const chunks = chunkBuffer.splice(0, chunkBuffer.length);
+    // Always prepend the header chunk so every blob is decodable
+    const blobParts = headerChunk ? [headerChunk, ...chunks] : chunks;
+    const mimeType = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+    const rawBlob = new Blob(blobParts, { type: mimeType });
+
+    try {
+        const arrayBuffer = await rawBlob.arrayBuffer();
+        const decodeCtx = new AudioContext({ sampleRate: 22050 });
+
+        let audioBuffer;
+        try {
+            audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
+        } catch(decodeErr) {
+            console.warn('decodeAudioData failed, skipping this cycle:', decodeErr.message);
+            await decodeCtx.close();
+            isProcessing = false;
+            return;
+        }
+        await decodeCtx.close();
+
+        const wavBlob = bufferToWav(audioBuffer);
+        const fd = new FormData();
+        fd.append('audio', wavBlob, 'chunk.wav');
+
+        const res = await fetch(`${API_URL}/predict`, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.success) updateUI(uc, data);
+        else console.warn('Predict error:', data.error);
+    } catch(e) {
+        console.error('processAndSend error:', e);
+    } finally {
+        isProcessing = false;
+    }
+}
+
+async function startRecording(uc) {
+    try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        // Pick the best supported MIME type
+        const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg']
+            .find(m => MediaRecorder.isTypeSupported(m)) || '';
+
+        const options = mimeType ? { mimeType } : {};
+        mediaRecorder = new MediaRecorder(mediaStream, options);
+        chunkBuffer = [];
+        headerChunk = null;
+        let isFirstChunk = true;
+
+        // First chunk = WebM header. Save it separately and prepend to every batch.
+        // Subsequent chunks = raw audio data, go into chunkBuffer normally.
+        mediaRecorder.ondataavailable = (e) => {
+            if (!e.data || e.data.size === 0) return;
+            if (isFirstChunk) {
+                headerChunk = e.data; // save header
+                isFirstChunk = false;
+                // Don't add header to chunkBuffer — it gets prepended in processAndSend
+            } else {
+                chunkBuffer.push(e.data);
+            }
+        };
+
+        // Fire ondataavailable every 100ms so we collect fine-grained chunks,
+        // then processAndSend() on a 3-second interval decodes + sends them.
+        mediaRecorder.start(100);
+        isRecording = true;
+        document.getElementById('liveDot').classList.add('active');
+
+        const btn = document.getElementById(`${uc}RecordBtn`);
+        if (btn) { btn.classList.add('recording'); btn.textContent = '⏹️ Stop Recording'; }
+        if (!sessionStartTime) { startTimer(); detectionCounter = 1; emotionHistory = []; initChart(uc); }
+
+        // Every 3 seconds: decode accumulated chunks → WAV → /predict
+        // No isRecording guard here — stopRecording clears the interval explicitly
+        detectionInterval = setInterval(() => { processAndSend(uc); }, 3000);
+
+        startCountdown(uc);
+        await setupWaveform(mediaStream);
+    } catch(e) {
+        alert('Microphone access denied: ' + e.message);
+    }
+}
+
+function stopRecording(uc) {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    isRecording = false;
+    clearInterval(detectionInterval);
+    document.getElementById('liveDot').classList.remove('active');
+    const btn = document.getElementById(`${uc}RecordBtn`);
+    if (btn) { btn.classList.remove('recording'); btn.textContent = uc==='gaming'?'🎮 Voice Chat':'🎙️ Start Recording'; }
+    clearInterval(countdownInterval);
+    const tel = document.getElementById(`${uc}Timer`);
+    if (tel) tel.textContent = 'Recording stopped.';
+    try { if (sourceNode) sourceNode.disconnect(); } catch(e){}
+    try { if (analyserNode) analyserNode.disconnect(); } catch(e){}
+    try { if (audioCtx) audioCtx.close(); } catch(e){}
+    if (waveformAnim) cancelAnimationFrame(waveformAnim);
+    if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+    chunkBuffer = [];
+    headerChunk = null;
+}
+
+function toggleRecording(uc) {
+    if (isRecording) stopRecording(uc);
+    else startRecording(uc);
+}
+
+async function setupWaveform(stream) {
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    analyserNode = audioCtx.createAnalyser();
+    sourceNode = audioCtx.createMediaStreamSource(stream);
+    sourceNode.connect(analyserNode);
+    analyserNode.fftSize = 512;
+    const buf = new Uint8Array(analyserNode.frequencyBinCount);
+    const canvas = document.getElementById('waveform');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    canvas.width = canvas.parentElement.clientWidth - 40;
+    canvas.height = 80;
+    function draw() {
+        if (!isRecording) return;
+        waveformAnim = requestAnimationFrame(draw);
+        analyserNode.getByteTimeDomainData(buf);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.beginPath();
+        const sw = canvas.width / buf.length;
+        let x = 0;
+        for (let i=0; i<buf.length; i++) {
+            const y = (buf[i]/128.0) * canvas.height/2;
+            i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+            x += sw;
+        }
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#38bdf8';
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+    }
+    draw();
+    await audioCtx.resume();
+}
+
+async function handleFileUpload(file, uc) {
+    if (!file) return;
+    document.getElementById('loading').classList.add('vis');
+    const ac = new AudioContext();
+    const audioBuffer = await ac.decodeAudioData(await file.arrayBuffer());
+    const dur = audioBuffer.duration;
+    if (!sessionStartTime) startTimer();
+    detectionCounter = 1; emotionHistory = [];
+    for (let s=0; s<dur; s+=3) {
+        const e = Math.min(s+3, dur);
+        const ss = Math.floor(s*audioBuffer.sampleRate), es = Math.floor(e*audioBuffer.sampleRate);
+        const len = es-ss;
+        const chunk = ac.createBuffer(1, len, audioBuffer.sampleRate);
+        const cd = chunk.getChannelData(0), od = audioBuffer.getChannelData(0);
+        for (let i=0; i<len; i++) cd[i] = od[ss+i];
+        await sendChunk(bufferToWav(chunk), uc);
+        await new Promise(r => setTimeout(r, 400));
+    }
+    ac.close();
+    document.getElementById('loading').classList.remove('vis');
+}
+
+function bufferToWav(buffer) {
+    // Mix down to mono at 22050 Hz to match librosa's expected input
+    const sr = buffer.sampleRate;
+    const numChannels = buffer.numberOfChannels;
+    const length = buffer.length;
+
+    // Mix all channels to mono
+    const mono = new Float32Array(length);
+    for (let ch = 0; ch < numChannels; ch++) {
+        const chData = buffer.getChannelData(ch);
+        for (let i = 0; i < length; i++) mono[i] += chData[i] / numChannels;
+    }
+
+    const dLen = mono.length * 2;
+    const ab = new ArrayBuffer(44 + dLen);
+    const v = new DataView(ab);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0,'RIFF'); v.setUint32(4, 36 + dLen, true); ws(8,'WAVE'); ws(12,'fmt ');
+    v.setUint32(16, 16, true);   // PCM chunk size
+    v.setUint16(20, 1, true);    // PCM format
+    v.setUint16(22, 1, true);    // mono
+    v.setUint32(24, sr, true);   // sample rate
+    v.setUint32(28, sr * 2, true); // byte rate
+    v.setUint16(32, 2, true);    // block align
+    v.setUint16(34, 16, true);   // bit depth
+    ws(36,'data'); v.setUint32(40, dLen, true);
+    let off = 44;
+    for (let i = 0; i < mono.length; i++) {
+        const s = Math.max(-1, Math.min(1, mono[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        off += 2;
+    }
+    return new Blob([ab], { type: 'audio/wav' });
+}
+
+function generateReport() {
+    if (!emotionHistory.length) return '<p style="color:var(--muted)">No data recorded.</p>';
+    const counts = {};
+    emotionHistory.forEach(h => counts[h.emotion]=(counts[h.emotion]||0)+1);
+    const dom = Object.keys(counts).reduce((a,b) => counts[a]>counts[b]?a:b);
+    const avgConf = (emotionHistory.reduce((s,h)=>s+h.confidence,0)/emotionHistory.length).toFixed(1);
+    const dur = Math.floor((Date.now()-sessionStartTime)/1000);
+    const dist = Object.entries(counts).map(([e,c]) => `
+        <div class="dist-item">
+            <div class="dist-row"><span class="eb ${ebClass(e)}">${e.replace('_',' ').toUpperCase()}</span><span style="font-size:13px;color:var(--muted)">${c}× (${((c/emotionHistory.length)*100).toFixed(1)}%)</span></div>
+            <div class="dist-bw"><div class="dist-bf" style="width:${(c/emotionHistory.length)*100}%"></div></div>
+        </div>`).join('');
+    const tl = emotionHistory.map(h =>
+        `<tr><td>${h.detection}</td><td>${h.time}</td><td><span class="eb ${ebClass(h.emotion)}">${h.emotion.replace('_',' ').toUpperCase()}</span></td><td>${h.confidence.toFixed(1)}%</td><td style="color:var(--muted)">${h.useCase}</td></tr>`
+    ).join('');
+    return `<div class="rpt-grid">
+        <div class="rpt-stat"><div class="rl">Duration</div><div class="rv">${Math.floor(dur/60)}m ${dur%60}s</div></div>
+        <div class="rpt-stat"><div class="rl">Detections</div><div class="rv">${emotionHistory.length}</div></div>
+        <div class="rpt-stat"><div class="rl">Dominant</div><div class="rv" style="font-size:1em">${dom.replace('_',' ').toUpperCase()}</div></div>
+        <div class="rpt-stat"><div class="rl">Avg Confidence</div><div class="rv">${avgConf}%</div></div>
+    </div>
+    <div class="sec-lbl" style="margin-bottom:16px">Emotion Distribution</div>${dist}
+    <div class="sec-lbl" style="margin:24px 0 12px">Full Timeline</div>
+    <div style="max-height:300px;overflow-y:auto"><table class="rtbl"><thead><tr><th>#</th><th>Time</th><th>Emotion</th><th>Confidence</th><th>Use Case</th></tr></thead><tbody>${tl}</tbody></table></div>`;
+}
+
+function endSession() {
+    stopRecording(currentUseCase);
+    stopTimer();
+    clearInterval(countdownInterval);
+    document.getElementById('reportContent').innerHTML = generateReport();
+    const r = document.getElementById('report');
+    r.style.display = 'block';
+    r.scrollIntoView({ behavior:'smooth' });
+}
+
+['standard','customer','education','health','gaming'].forEach(uc => {
+    document.getElementById(`${uc}RecordBtn`)?.addEventListener('click', () => { currentUseCase=uc; toggleRecording(uc); });
+    document.getElementById(`${uc}UploadBtn`)?.addEventListener('click', () => { currentUseCase=uc; document.getElementById('fileInput').click(); });
+    document.getElementById(`${uc}EndBtn`)?.addEventListener('click', () => { currentUseCase=uc; endSession(); });
+});
+
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0]) handleFileUpload(e.target.files[0], currentUseCase); });
+document.getElementById('downloadReportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({session:{startTime:sessionStartTime?new Date(sessionStartTime).toISOString():null,duration:sessionStartTime?Math.floor((Date.now()-sessionStartTime)/1000):0},detections:emotionHistory},null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=`emotion_report_${new Date().toISOString().slice(0,19)}.json`; a.click();
+});
+
+document.querySelectorAll('.use-case-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.use-case-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const uc = btn.dataset.case;
+        document.querySelectorAll('.content-panel').forEach(p=>p.classList.remove('active'));
+        document.getElementById(uc).classList.add('active');
+        if (isRecording) stopRecording(currentUseCase);
+        currentUseCase = uc;
+    });
+});
+
+fetch(`${API_URL}/health`).then(r=>{ if(!r.ok) throw 0; }).catch(()=>{ console.warn('Backend not running — start Flask with: python app.py'); });
+</script>
+</body>
+</html>
